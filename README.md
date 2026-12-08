@@ -2,7 +2,7 @@
 
 A native, object-oriented SMTP submission client for Object Pascal and mORMot2, with secure TLS, structured outcomes and MIME composition.
 
-**Status:** extraction candidate; standalone qualification pending. Independent community component, not an official Synopse extension. [Italiano](README.it.md).
+**Status:** standalone full gate passed on Linux x86-64; consumer and independent review pending. Independent community component, not an official Synopse extension. [Italiano](README.it.md).
 
 One synchronous attempt, mandatory implicit TLS or STARTTLS, one ASCII recipient, bounded MIME and reply parser, typed outcomes. No retry, storage, scheduler or application policy. A final SMTP 250 is relay acceptance, not proof of final delivery. An ambiguous attempt must not be automatically repeated.
 
@@ -15,4 +15,4 @@ Linux x86-64, FPC 3.2.5, Python 3 standard library, OpenSSL, Bash, Git, GNU util
     bash scripts/gate.sh
     SMTP_PROFILE=full bash scripts/gate.sh
 
-See [architecture](docs/architecture.md), [API](docs/api.md), [contracts](docs/contracts.md), [testing](docs/testing.md), [technical manual](docs/TECHNICAL-MANUAL.md), [qualification checklist](docs/QUALIFICATION-CHECKLIST.md) and [license](LICENSE.md).
+See [qualification evidence](docs/evidence-SMTP-01AB.md), [architecture](docs/architecture.md), [API](docs/api.md), [contracts](docs/contracts.md), [testing](docs/testing.md), [technical manual](docs/TECHNICAL-MANUAL.md), [qualification checklist](docs/QUALIFICATION-CHECKLIST.md) and [license](LICENSE.md).

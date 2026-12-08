@@ -1,6 +1,6 @@
 # Architecture — extraction baseline
 
-Status: candidate, not qualified standalone. Unit namespace mormot.ext.smtp.* follows the community naming convention discussed by flydev at https://synopse.info/forum/viewtopic.php?id=7572.
+Status: standalone baseline qualified; see [evidence](evidence-SMTP-01AB.md). Unit namespace mormot.ext.smtp.* follows the community naming convention discussed by flydev at https://synopse.info/forum/viewtopic.php?id=7572.
 
 | Unit suffix | Responsibility |
 | --- | --- |
