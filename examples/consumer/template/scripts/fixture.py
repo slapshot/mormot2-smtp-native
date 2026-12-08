@@ -110,7 +110,7 @@ def exercise(ctx, cert, mode, action, uncertain=False):
                 raise AssertionError('invalid input reached network')
             except socket.timeout:
                 pass
-            require('OUTCOME 0 ' in output, 'invalid input classification')
+            require('OUTCOME 3 ' in output and 'CODE 0' in output, 'invalid input classification')
         elif action == 'probe':
             require('VERIFIED 1 ' in output and not messages, 'probe')
         else:
