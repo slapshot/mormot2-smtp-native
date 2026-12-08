@@ -8,4 +8,4 @@ This generator creates a separate local Git repository with a submodule pinned t
     export FPC_BIN=fpc
     bash scripts/gate.sh
 
-Checks: MIME validation before I/O, implicit TLS and STARTTLS secure probe and authenticated submission including HTML and a binary attachment, uncertain final reply, HeapTrc, separate repository and pinned gitlink. Qualification pending.
+Checks: MIME validation before I/O, implicit TLS and STARTTLS secure probe and authenticated submission including HTML and a binary attachment, uncertain final reply, HeapTrc, separate repository and pinned gitlink. Qualification PASS on Linux x86-64: all eight scenarios and all eight HeapTrc reports with zero unfreed blocks; see ../../docs/evidence-SMTP-01C.md.

@@ -4,4 +4,4 @@ Read [architecture](architecture.md), [API](api.md), [contracts](contracts.md), 
 
 Create and approve an endpoint outside the component, construct a new channel and TSmtpClient for one operation, set the options and message, interpret the structured outcome, then free the client. Never retry an uncertain send automatically. Keep credentials out of argv, source, and diagnostics. See the synthetic delivery probe in labs/smtp-01/main.pas for concrete field initialization and cleanup.
 
-A standalone consumer example and qualification on a real relay are subsequent milestones.
+The independent consumer example has passed its synthetic gate; see [consumer evidence](evidence-SMTP-01C.md). Real relay qualification remains open.

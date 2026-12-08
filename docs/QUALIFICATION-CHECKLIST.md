@@ -5,7 +5,7 @@
 - [x] Local static preflight and clean standalone compilation on official pinned framework.
 - [x] Native suite, independent wire/TLS tests, HeapTrc, load and TCP_NODELAY full campaign.
 - [ ] Independent security/lifecycle review and fault qualification of hard deadline limitations.
-- [ ] Consumer project with pinned submodule.
+- [x] Consumer project with pinned submodule (8/8 scenarios, 8/8 zero-leak reports).
 - [ ] Debian 13 qualification and explicit operator-approved relay tests.
 - [ ] Evidence review and release promotion.
 

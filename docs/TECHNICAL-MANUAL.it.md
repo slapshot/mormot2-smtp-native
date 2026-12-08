@@ -4,4 +4,4 @@ Compilare il componente dai sorgenti aggiungendo src alle unit search path. Fiss
 
 Autorizzare l'endpoint nel chiamante, creare un canale e un TSmtpClient nuovi per ogni operazione, impostare opzioni e messaggio, interpretare il risultato tipizzato e liberare il client. Non ritentare automaticamente un esito incerto. Non inserire credenziali in argv, sorgenti o diagnostica. Il probe sintetico in labs/smtp-01/main.pas mostra l'inizializzazione e il cleanup.
 
-Il progetto consumer indipendente e la qualificazione su relay reale sono milestone successive. Nessun supporto multipiattaforma è ancora qualificato.
+Il consumer indipendente ha superato il gate sintetico; vedere [evidenze](evidence-SMTP-01C.md). La qualificazione su relay reale rimane aperta. Nessun supporto multipiattaforma è ancora qualificato.
