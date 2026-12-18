@@ -1,15 +1,18 @@
 # Progress
 
-Last updated: 2026-12-18 (state reconstructed from Git and versioned docs only; this file did not
-exist before this date).
+Last updated: 2026-12-18 (operator decisions recorded after the formal post-commit smoke PASS;
+earlier state reconstructed from Git and versioned docs only — this file did not exist before
+this date).
 
 ## Current position (verified)
 
-- Branch `feature/smtp-native-test-migration`, HEAD `fb1630d` ("test: bound native wire fixture
-  sends and add continuity docs") on top of `6e373f4` (pushed to `origin`); `fb1630d` is local-only,
-  NOT pushed; working tree clean after the 2026-12-18 consolidation commit.
+- Branch `feature/smtp-native-test-migration`: this operator-decision record commit (on top of
+  `e32aafb` and `fb1630d`) is pushed to `origin/feature/smtp-native-test-migration` on 2026-12-18
+  per operator approval; local HEAD and the origin ref are aligned (verified post-push). Previously
+  pushed base: `6e373f4`. Working tree clean.
 - `origin/main` and `origin/dev` both at `0ed5712` ("docs: record consumer PASS and console
-  rendering standard"). The increment is NOT merged onto `dev`.
+  rendering standard"). The increment is NOT merged onto `dev` — deliberate operator decision
+  (branch kept separate, no `main` promotion).
 - Increment diff `0ed5712..6e373f4` touches 8 files (+580/−44): new `labs/smtp-01/smtp.lab.probe.pas`,
   new `labs/smtp-01/smtp.lab.wire.pas`, modified `labs/smtp-01/main.pas`, `scripts/preflight.py`,
   `docs/test-migration.md`, `docs/testing.md`, `CHANGELOG.md`, `README.md`. `src/` is untouched.
@@ -25,10 +28,10 @@ exist before this date).
 | 5 Build and test | done (smoke scope) | `build/evidence/test-migration-01/final-smoke-gate.log`: `SMTP-01AB smoke PASS`, 486/486 assertions, `0 unfreed memory blocks`, P-01/P-02/P-03 PASS; mutation logs M1/M2 |
 | 6 Independent review | **done 2026-12-18** — PASS-with-findings (0 blocker, 0 major, 3 minor M1–M3, 4 info I1–I4); reviewer re-ran native suite (486/486, 0 unfreed) and P-01 (6/6 OK) independently; `src/` diff empty confirmed | `/tmp/opencode/review-01a/`, evidence logs |
 | 7 Finding fixes | **done + rechecked** — M1 bounded send (`smtp.lab.wire.pas`), M2/M3/I2 docs; recheck PASS-with-findings confirmed M1–M3 closed, raised doc-only N1/N2; N1/N2 fixed and orchestrator-verified (archive hash `0c405a21…` checked via `sha256sum`; language slips corrected) | `post-review-smoke-gate.log` (10:37, smoke PASS exit 0), working-tree diff 2 files |
-| 8 Final qualification | smoke scope **done** — formal gate run on the clean committed tree at `fb1630d` (10:46, exit 0): smoke PASS, 486/486, 0 unfreed, NATIVE COMPLETENESS PASS, P-01 6/6 OK, P-02 3/3 OK, LOAD PASS. Remaining: operator decision on full-profile rerun, push and merge to `dev` | `build/evidence/test-migration-01/formal-post-commit-smoke-gate.log`, `formal-post-commit-smoke.tar.xz` (sha256 `60c72355…`) |
-| 8 Final qualification (full profile) | not rerun for this increment; historical full gate evidence unchanged | `docs/evidence-SMTP-01AB.md` |
+| 8 Final qualification | smoke scope **done** — formal gate run on the clean committed tree at `fb1630d` (10:46, exit 0): smoke PASS, 486/486, 0 unfreed, NATIVE COMPLETENESS PASS, P-01 6/6 OK, P-02 3/3 OK, LOAD PASS. Closed by operator decision 2026-12-18 (see below): smoke scope sufficient for this increment | `build/evidence/test-migration-01/formal-post-commit-smoke-gate.log`, `formal-post-commit-smoke.tar.xz` (sha256 `60c72355…`) |
+| 8 Final qualification (full profile) | not rerun for this increment per operator decision 2026-12-18 (src/ untouched, independent review PASS, formal smoke PASS on clean tree); historical full gate evidence unchanged | `docs/evidence-SMTP-01AB.md` |
 | 9 Documentation | done for increment; continuity docs (this file, ROADMAP, REFERENCES) added 2026-12-18 | — |
-| 10 Git consolidation onto `dev` | blocked on phases 6–8 + operator approval | — |
+| 10 Git consolidation onto `dev` | **closed without merge** — operator decision 2026-12-18: merge onto `dev` refused for now, feature branch kept separate; no `main` promotion. Push of `fb1630d`/`e32aafb` + decision commit on the feature branch executed with approval | `origin/feature/smtp-native-test-migration` aligned with local HEAD |
 
 ## Known risks (from `docs/test-migration.md` §4)
 
@@ -45,19 +48,31 @@ exist before this date).
    formal gate smoke run executed on the clean committed tree at `fb1630d` (10:46, exit 0,
    486/486, 0 unfreed); see `docs/test-migration.md` §3.4 formal post-commit bullet.
 
+## Operator decisions (2026-12-18, post formal-smoke PASS)
+
+1. **Smoke scope sufficient** — no full-profile gate rerun for this increment (rationale: `src/`
+   untouched by the increment, independent review PASS-with-findings with M1–M3 closed, formal
+   smoke gate PASS exit 0 on the clean committed tree).
+2. **Push executed** — `fb1630d` and `e32aafb` (plus this decision record) pushed to
+   `origin/feature/smtp-native-test-migration` with explicit operator approval. Only this branch
+   was pushed; `origin/dev`/`origin/main` untouched at `0ed5712`.
+3. **Merge onto `dev` refused for now** — the feature branch is deliberately kept separate; no
+   merge in any direction was performed and no `main` promotion. Revisit only on new operator
+   instruction.
+
 ## Next step
 
-Review, fixes and local consolidation are complete (phases 6–8 smoke scope done, commits `fb1630d`
-local on top of pushed `6e373f4`). Awaiting operator decisions: (a) full-profile gate rerun scope,
-(b) push of `fb1630d` to `origin`, (c) merge `feature/smtp-native-test-migration` → `dev`.
-No remote operation has been performed.
+M3 is closed on the feature branch (committed, reviewed, fixed, smoke-qualified, pushed; merge to
+`dev` deferred by operator). Next work, awaiting operator disposition, is the M4 migration
+follow-ups in `ROADMAP.md` — first item: native migration of P-02 TLS-independent client contracts
+and error/outcome matrix (`docs/test-migration.md` §4 point 1).
 
 ## Blockers / approvals required later
 
-- Merge `feature/smtp-native-test-migration` → `dev`: after independent review, needs operator OK.
-- Full-profile gate rerun: expensive; decide after review.
 - Debian 13 qualification and any live relay test: operator approval mandatory (AGENTS.md).
-- Push/merge operations: never without explicit operator approval.
+- `main` promotion: only after M5 release qualification, with explicit operator approval.
+- Push/merge/tag operations: never without explicit operator approval (standing policy; the
+  2026-12-18 push was covered by an explicit one-time approval for this feature branch only).
 
 ## Failure log
 
