@@ -7,7 +7,8 @@ uses
   // Prima le unit pure: intercettare errori prima di compilare il framework.
   mormot.ext.smtp.reply, mormot.ext.smtp.session, mormot.ext.smtp.channel,
   mormot.core.test, mormot.ext.smtp.channel.mormot, mormot.ext.smtp.mime, mormot.ext.smtp.client,
-  smtp.lab.load, mormot.ext.smtp.endpoint, smtp.lab.relay, smtp.lab.probe, smtp.lab.wire;
+  smtp.lab.load, mormot.ext.smtp.endpoint, smtp.lab.relay, smtp.lab.probe, smtp.lab.wire,
+  smtp.lab.client;
 
 type
   TSmtpTests = class(TSynTestCase)
@@ -266,6 +267,7 @@ procedure TSmtpSuite.Smtp;
 begin
   AddCase(TSmtpTests);
   AddCase(TSmtpWireFixtureTests);
+  AddCase(TSmtpClientContractTests);
 end;
 
 /// Oracle Python controlla il wire; non si stampa alcun testo remoto.

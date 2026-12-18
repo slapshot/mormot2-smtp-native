@@ -25,6 +25,24 @@ NATIVE_CASES = (
         ("Slow drip global budget", 5),
         ("Timeout", 4),
     )),
+    ("Smtp client contract tests", (
+        ("Send accepted matrix", 155),
+        ("Send outcome matrix", 175),
+        ("Auth reject no fallback", 14),
+        ("Auth only matrix", 30),
+        ("Auth only missing capability", 10),
+        ("Probe matrix", 18),
+        ("Missing start tls no cleartext", 7),
+        ("Missing auth capability", 7),
+        ("Auth plain long sasl", 34),
+        ("Invalid mime pre connect", 10),
+        ("Dns policy mismatch pre connect", 9),
+        ("Client one shot", 24),
+        ("Options validation pre connect", 83),
+        ("Upgrade failure no fallback", 14),
+        ("Auth challenge limit", 7),
+        ("Greeting transport faults", 26),
+    )),
 )
 
 def check(ok, message):

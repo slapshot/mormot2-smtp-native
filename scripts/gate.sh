@@ -71,6 +71,11 @@ run() (
   fi
   cd "$EVIDENCE"
   HEAPTRC="log=$EVIDENCE/native-heap.log" "$OUT/smtp-01" 2>&1 | tee native.log
+  # Secret scan (M4-1, design §D.4): nessun materiale di credenziale nei log nativi
+  if grep -Fq -e 'fixture-user' -e 'fixture-password' \
+      -e 'Zml4dHVyZS1wYXNzd29yZA==' -e 'AGZpeHR1cmUtdXNlcgBmaXh0dXJlLXBhc3N3b3Jk' native.log; then
+    echo "Credential-bearing literal found in native.log" >&2; exit 1
+  fi
   python3 "$ROOT/scripts/preflight.py" --native-log native.log
   grep -E '^[[:space:]]*0 unfreed memory blocks' native-heap.log
   python3 "$ROOT/labs/smtp-01/wire_test.py" "$OUT/smtp-01" "$EVIDENCE" 2>&1 | tee wire.log
