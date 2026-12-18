@@ -107,11 +107,22 @@ begin
 end;
 
 function TSmtpWireFixture.SendAll(Sock: Longint; const Data: RawByteString): Boolean;
-var Offset: Integer; Sent: TSsize;
+var Offset: Integer; Sent: TSsize; P: TPollfd; N: cint;
 begin
   Offset := 1;
   while Offset<=Length(Data) do
   begin
+    P.fd := Sock;
+    P.events := POLLOUT;
+    P.revents := 0;
+    repeat
+      N := fpPoll(@P,1,3000);
+    until (N>=0) or (fpGetErrno<>ESysEINTR);
+    if (N<=0) or (P.revents=0) then
+    begin
+      FErrorText := 'fixture send timeout';
+      Exit(False);
+    end;
     repeat
       Sent := fpSend(Sock,@Data[Offset],Length(Data)-Offset+1,MSG_NOSIGNAL);
     until (Sent>=0) or (fpGetErrno<>ESysEINTR);
@@ -167,7 +178,8 @@ begin
       begin
         if not SendAll(Conn,FGreeting[I]) then
         begin
-          if not FAllowDisconnect then FErrorText := 'fixture greeting send failed';
+          if (not FAllowDisconnect) and (FErrorText='') then
+            FErrorText := 'fixture greeting send failed';
           Exit;
         end;
         if FDelayMs>0 then Sleep(FDelayMs);
@@ -179,7 +191,8 @@ begin
         for I := 0 to High(FReply) do
           if not SendAll(Conn,FReply[I]) then
           begin
-            if not FAllowDisconnect then FErrorText := 'fixture reply send failed';
+            if (not FAllowDisconnect) and (FErrorText='') then
+              FErrorText := 'fixture reply send failed';
             Exit;
           end;
       end;

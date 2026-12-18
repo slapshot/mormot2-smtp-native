@@ -74,7 +74,7 @@ Status: baseline revision `0ed57125eb00ac8d6726ad19ddf5f62ad4d8bd1c` on branch `
 | `BadLine` | 4 | Bare LF in `220 bad\n` | Nonzero probe, `PARSE_ERROR`, no complete reply |
 | `Oversize` | 4 | 507 payload bytes beyond `220 ` (513-byte line) | Nonzero probe, `PARSE_ERROR` |
 | `EofMidReply` | 4 | Partial `220 incom` then EOF | Nonzero probe, `IO 2` (closed), no complete reply |
-| `SlowDripGlobalBudget` | 5 | 11 fragments across 80 ms intervals, 220 ms budget | Nonzero probe, `IO 1` (timeout), elapsed < 900 ms |
+| `SlowDripGlobalBudget` | 5 | 12 fragments across 80 ms intervals, 220 ms budget | Nonzero probe, `IO 1` (timeout), elapsed < 900 ms |
 | `Timeout` | 4 | Partial greeting, 400 ms fixture delay, 100 ms budget | Nonzero probe, `IO 1` (timeout) |
 
 ### 3.3 Equivalence with Python `wire_test.py`
@@ -94,11 +94,13 @@ Difference retained explicitly: P-01 executes each probe in a child process and 
 
 All raw logs/archives remain under ignored `build/evidence/`; only synthetic fixtures were used.
 
-- **Build:** clean native build with FPC 3.2.5, pinned mORMot2 `18b2c462…`: `312,534 lines compiled, 5.7 sec`, 50 upstream warnings, 0 warnings in component/lab units.
+- **Build (baseline final run, 09:01):** clean native build with FPC 3.2.5, pinned mORMot2 `18b2c462…`: `312534 lines compiled, 5.6 sec`, 50 upstream warnings, 0 warnings in component/lab units. The preserved archive copy from this run is `build/evidence/test-migration-01/SMTP-01AB-smoke.tar.xz` (sha256 `3ab5aa9f…`, with matching `.sha256` sidecar verified).
 - **Native suite:** 486/486 assertions, 0 failed. `Smtp tests`: 461/461 across 8 methods. `Smtp wire fixture tests`: 25/25 across 6 methods. `preflight.py --native-log`: `NATIVE COMPLETENESS PASS`.
 - **HeapTrc gate:** native suite process reported `0 unfreed memory blocks : 0`.
 - **Python independent suites (retained):** P-01 `Ran 6 tests ... OK`; P-02 `Ran 3 tests ... OK` (including the 30-case matrix, invalid-header and DNS-mismatch cases); smoke load P-03 completed 6 workloads / 144 submissions with `LOAD PASS`.
 - **Gate:** `SMTP_PROFILE=smoke bash scripts/gate.sh` returned exit code 0 and `===== SMTP-01AB smoke PASS =====`. Full 18,000-message profile was not rerun; historical full evidence is unchanged.
+- **Independent second run (09:08, historical):** a separate complete smoke run at 09:08 originally produced archive `build/evidence/SMTP-01AB-smoke.tar.xz` with sha256 `3e3cd191…` (distinct from the `3ab5aa9f…` baseline copy preserved in `build/evidence/test-migration-01/`). That archive was subsequently overwritten by the post-review run at 10:37 and is no longer available on disk. The review confirmed its input-hashes byte-identical to the committed content and re-executed both native (486/486, 0 unfreed, exit 0) and P-01 (6/6 OK) against the binary produced by this run.
+- **Post-review run (10:37, fix M1/M2/M3):** gate smoke rerun at `2026-12-18T10:37:15+01:00` on HEAD `6e373f4` plus the working-tree fixes M1/M2/M3 applied to `labs/smtp-01/smtp.lab.wire.pas`. Log: `build/evidence/test-migration-01/post-review-smoke-gate.log` (29672 byte, 0 ANSI). Results: SOURCE PREFLIGHT PASS; `312547 lines compiled, 6.0 sec`; 50 warnings upstream, 0 in component/lab; 0/486 failed; `! All tests passed successfully.`; NATIVE COMPLETENESS PASS; `0 unfreed memory blocks : 0`; P-01 `Ran 6 tests in 0.773s OK`; P-02 `Ran 3 tests in 1.931s OK`; LOAD PASS; `===== SMTP-01AB smoke PASS ===== exit 0`. Archive `build/evidence/SMTP-01AB-smoke.tar.xz` overwritten by this run, sha256 `0c405a21565f89b9558d2b00265afcadd1a26c8a7c04946c59efa180ad352669`. Input-hashes byte-identical to the current working tree (src/labs/scripts); reviewer independently re-executed the resulting binary in `/tmp` confirming 486/486, 0 unfreed, exit 0, preflight PASS, P-01 6/6 OK. Note: a formal gate run on the clean committed tree remains a follow-up step and was not executed as part of this docs fix.
 - **Mutation calibration (disposable copies, production tree untouched):**
   - M1: change `SMTP_REPLY_LINE_MAX = 512` to `1024` in a copy. Native suite failed as expected (`Limits` 1/134, wire `Oversize` 1/4; exit 1, 2/486 failed). P-01 independently failed only `test_oversize` (`PARSE_ERROR` missing; observed `REPLY 220\nIO 2\n`).
   - M2: accept bare LF instead of `psMalformed` in a copy. Native suite failed as expected (`Invalid replies` 3/32, wire `BadLine` 1/4; exit 1, 4/486 failed). P-01 independently failed only `test_bad_line`.
