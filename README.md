@@ -15,4 +15,4 @@ Linux x86-64, FPC 3.2.5, Python 3 standard library, OpenSSL, Bash, Git, GNU util
     bash scripts/gate.sh
     SMTP_PROFILE=full bash scripts/gate.sh
 
-See [consumer evidence](docs/evidence-SMTP-01C.md), [qualification evidence](docs/evidence-SMTP-01AB.md), [architecture](docs/architecture.md), [API](docs/api.md), [contracts](docs/contracts.md), [testing](docs/testing.md), [technical manual](docs/TECHNICAL-MANUAL.md), [qualification checklist](docs/QUALIFICATION-CHECKLIST.md) and [license](LICENSE.md).
+See [consumer evidence](docs/evidence-SMTP-01C.md), [qualification evidence](docs/evidence-SMTP-01AB.md), [test migration](docs/test-migration.md), [architecture](docs/architecture.md), [API](docs/api.md), [contracts](docs/contracts.md), [testing](docs/testing.md), [technical manual](docs/TECHNICAL-MANUAL.md), [qualification checklist](docs/QUALIFICATION-CHECKLIST.md) and [license](LICENSE.md).

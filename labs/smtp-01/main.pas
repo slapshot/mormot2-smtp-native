@@ -7,7 +7,7 @@ uses
   // Prima le unit pure: intercettare errori prima di compilare il framework.
   mormot.ext.smtp.reply, mormot.ext.smtp.session, mormot.ext.smtp.channel,
   mormot.core.test, mormot.ext.smtp.channel.mormot, mormot.ext.smtp.mime, mormot.ext.smtp.client,
-  smtp.lab.load, mormot.ext.smtp.endpoint, smtp.lab.relay;
+  smtp.lab.load, mormot.ext.smtp.endpoint, smtp.lab.relay, smtp.lab.probe, smtp.lab.wire;
 
 type
   TSmtpTests = class(TSynTestCase)
@@ -265,48 +265,15 @@ end;
 procedure TSmtpSuite.Smtp;
 begin
   AddCase(TSmtpTests);
+  AddCase(TSmtpWireFixtureTests);
 end;
 
 /// Oracle Python controlla il wire; non si stampa alcun testo remoto.
 function Probe(Port, Budget: Integer): Integer;
-var Channel: ISmtpChannel; P: TSmtpReplyParser; R: TSmtpReply;
-    Data: RawByteString; N, Phase: Integer; Deadline: QWord;
-    Io: TSmtpIoStatus; Status: TSmtpParseStatus;
+var Output: RawByteString;
 begin
-  Result := 1;
-  if (Port<1) or (Port>65535) or (Budget<1) or (Budget>10000) then Exit;
-  Channel := TMormotSmtpChannel.Create;
-  P := TSmtpReplyParser.Create;
-  try
-    Deadline := SysUtils.GetTickCount64+QWord(Budget);
-    Io := Channel.Connect('localhost',Word(Port),Deadline);
-    if Io<>ioOk then begin WriteLn('IO ',Ord(Io)); Exit; end;
-    for Phase := 0 to 1 do
-    begin
-      P.Reset;
-      repeat
-        Io := Channel.ReadChunk(Deadline,Data);
-        if Io<>ioOk then begin WriteLn('IO ',Ord(Io)); Exit; end;
-        Status := P.Feed(Data,N);
-        if (N<>Length(Data)) or (Status in [psMalformed,psOverflow]) then
-        begin WriteLn('PARSE_ERROR'); Exit; end;
-      until Status=psComplete;
-      if not P.TryGetReply(R) then Exit;
-      WriteLn('REPLY ',R.Code);
-      if Phase=0 then
-      begin
-        if R.Code<>220 then Exit;
-        if Channel.WriteChunk('EHLO fixture.invalid'#13#10,Deadline)<>ioOk then Exit;
-      end
-      else if R.Code<>250 then Exit;
-    end;
-    WriteLn('PROBE_OK');
-    Result := 0;
-  finally
-    P.Free;
-    Channel.Close;
-    Channel := nil;
-  end;
+  Result := RunWireProbe(Port,Budget,Output);
+  if Output<>'' then Write(Output);
 end;
 
 function DeliveryProbe: Integer;

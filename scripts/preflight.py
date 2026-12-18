@@ -6,16 +6,62 @@ import sys
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[1]
+NATIVE_CASES = (
+    ("Smtp tests", (
+        ("Fragmentation", 95),
+        ("Invalid replies", 32),
+        ("Limits", 134),
+        ("Start tls states", 26),
+        ("Acceptance boundary", 122),
+        ("Failures", 25),
+        ("Mime validation", 13),
+        ("Endpoint validation", 14),
+    )),
+    ("Smtp wire fixture tests", (
+        ("Fragmented greeting and multiline", 4),
+        ("Bad line", 4),
+        ("Oversize", 4),
+        ("Eof mid reply", 4),
+        ("Slow drip global budget", 5),
+        ("Timeout", 4),
+    )),
+)
+
 def check(ok, message):
     if not ok:
         raise SystemExit(message)
 
-if len(sys.argv) == 3 and sys.argv[1] == '--native-log':
-    log = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', Path(sys.argv[2]).read_text(errors='replace'))
-    total = re.search(r'Total assertions failed for all test suits:\s*0\s*/\s*([\d,]+)', log, re.I)
-    check(total and int(total.group(1).replace(',', '')) >= 459, 'Native historical assertion floor not proved')
-    check('All tests passed successfully' in log, 'Native suite did not report success')
+def native_log(path):
+    log = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', Path(path).read_text(errors='replace'))
+    success = '! All tests passed successfully.'
+    records = []
+    for line in log.splitlines():
+        line = line.strip()
+        if line.startswith(('- ', 'Total failed:')):
+            records.append(line.partition('  ')[0])
+        elif line.startswith('Total assertions failed for all test suits:'):
+            records.append(' '.join(line.split()))
+        elif line.startswith('!'):
+            check(line == success, f'Native failure: {line}')
+            records.append(line)
+    expected = []
+    total = 0
+    for case, methods in NATIVE_CASES:
+        for method, count in methods:
+            word = 'assertion' if count == 1 else 'assertions'
+            expected.append(f'- {method}: {count:,} {word} passed')
+        subtotal = sum(count for _, count in methods)
+        expected.append(f'Total failed: 0 / {subtotal:,} - {case} PASSED')
+        total += subtotal
+    expected.extend((f'Total assertions failed for all test suits: 0 / {total:,}', success))
+    for index, expectation in enumerate(expected):
+        actual = records[index] if index < len(records) else '(missing)'
+        check(actual == expectation, f'Expected native result {expectation!r}, got {actual!r}')
+    check(len(records) == len(expected), 'Extra native result records')
     print('===== NATIVE COMPLETENESS PASS =====')
+
+if len(sys.argv) == 3 and sys.argv[1] == '--native-log':
+    native_log(Path(sys.argv[2]))
 else:
     check(len(sys.argv) == 1, 'Usage: preflight.py [--native-log FILE]')
     units = sorted((ROOT/'src').glob('*.pas'))
