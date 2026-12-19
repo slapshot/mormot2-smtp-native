@@ -1,27 +1,17 @@
 { Fixture TCP loopback indipendente (FPC RTL sockets, nessun adapter di
-  produzione) e test nativi equivalenti a wire_test.py. Solo dati sintetici. }
+  produzione) e test nativi equivalenti a wire_test.py. Solo dati sintetici.
+  Due confini di osservazione sullo stesso stimolo indipendente:
+  TSmtpWireFixtureTests esegue il probe nello stesso processo della suite, sotto
+  il gate HeapTrc del runner; TSmtpWireProcessTests riesegue il binario reale come
+  figlio isolato con HeapTrc proprio, che è la garanzia specifica di wire_test.py. }
 unit smtp.lab.wire;
 
 {$mode delphi}{$H+}
 
 interface
 
-uses mormot.core.test;
-
-type
-  TSmtpWireFixtureTests = class(TSynTestCase)
-  published
-    procedure FragmentedGreetingAndMultiline;
-    procedure BadLine;
-    procedure Oversize;
-    procedure EofMidReply;
-    procedure SlowDripGlobalBudget;
-    procedure Timeout;
-  end;
-
-implementation
-
-uses Classes, SysUtils, BaseUnix, Sockets, smtp.lab.probe;
+uses
+  Classes, mormot.core.base, mormot.core.test, smtp.lab.process;
 
 type
   TSmtpWireFixture = class(TThread)
@@ -46,6 +36,52 @@ type
     property Received: RawByteString read FReceived;
     property ErrorText: string read FErrorText;
   end;
+
+  { Osservazioni grezze del figlio isolato usate dalle aspettative dei metodi. }
+  TSmtpWireProcessObservation = record
+    ExitCode: Int64;
+    Output: RawByteString;
+    ElapsedMs: Int64;
+    Received: RawByteString;
+  end;
+
+  { Parità in-process con wire_test.py: stesso stimolo, probe nel processo suite. }
+  TSmtpWireFixtureTests = class(TSynTestCase)
+  published
+    procedure FragmentedGreetingAndMultiline;
+    procedure BadLine;
+    procedure Oversize;
+    procedure EofMidReply;
+    procedure SlowDripGlobalBudget;
+    procedure Timeout;
+  end;
+
+  { Parità per processo isolato con wire_test.py: il candidato è il binario reale
+    rieseguito come figlio con HeapTrc proprio, uscita e durata osservate. }
+  TSmtpWireProcessTests = class(TSynTestCase)
+  private
+    procedure Exercise(const CaseName: RawUtf8;
+      const Greeting, Reply: array of RawByteString;
+      DelayMs, Budget: Integer; ReadCommand, AllowDisconnect: Boolean;
+      out Observation: TSmtpWireProcessObservation);
+  published
+    procedure FragmentedGreetingAndMultiline;
+    procedure BadLine;
+    procedure Oversize;
+    procedure EofMidReply;
+    procedure SlowDripGlobalBudget;
+    procedure Timeout;
+  end;
+
+implementation
+
+uses SysUtils, BaseUnix, Sockets, smtp.lab.probe;
+
+const
+  { Budget del figlio: 6 s come wire_test.py; i casi osservati durano <= 900 ms. }
+  ChildTimeoutMs = 6000;
+  { Marcatore del report HeapTrc FPC: formato dello strumento, non del prodotto. }
+  HeapZeroMarker: RawByteString = '0 unfreed memory blocks';
 
 function EndsWithCRLF(const S: RawByteString): Boolean;
 begin
@@ -325,6 +361,101 @@ begin
     F.WaitFor;
     F.Free;
   end;
+end;
+
+procedure TSmtpWireProcessTests.Exercise(const CaseName: RawUtf8;
+  const Greeting, Reply: array of RawByteString;
+  DelayMs, Budget: Integer; ReadCommand, AllowDisconnect: Boolean;
+  out Observation: TSmtpWireProcessObservation);
+var F: TSmtpWireFixture; Run: TSmtpChildRun; Before, After: Integer;
+begin
+  Observation := Default(TSmtpWireProcessObservation);
+  Before := ProcessDescriptorCount;
+  F := TSmtpWireFixture.Create(Greeting,Reply,DelayMs,ReadCommand,AllowDisconnect);
+  Run := TSmtpChildRun.Create(CaseName,ChildTimeoutMs);
+  try
+    F.Start;
+    Run.Execute(['--probe',RawUtf8(IntToStr(F.Port)),RawUtf8(IntToStr(Budget))]);
+    F.WaitFor;
+    Check(Run.Outcome=coCompleted,CaseName+': isolated child did not complete');
+    Check(not Run.RunningAfterWait,CaseName+': child still running after wait');
+    Check(Run.HeapReportExists,CaseName+': missing per-child heap report');
+    Check(Pos(HeapZeroMarker,Run.HeapReport)>0,CaseName+': child heap not clean');
+    Observation.ExitCode := Run.ExitCode;
+    Observation.Output := Run.Output;
+    Observation.ElapsedMs := Run.ElapsedMs;
+    Observation.Received := F.Received;
+    CheckEqual(F.ErrorText,'',CaseName+': fixture error');
+    Check(F.Finished,CaseName+': fixture thread not finished');
+  finally
+    Run.Free;
+    F.WaitFor;
+    F.Free;
+  end;
+  After := ProcessDescriptorCount;
+  CheckEqual(After,Before,CaseName+': descriptor balance');
+end;
+
+procedure TSmtpWireProcessTests.FragmentedGreetingAndMultiline;
+var O: TSmtpWireProcessObservation;
+begin
+  Exercise('native-fragment',['220 fixt','ure'#13,#10],
+    ['250-fixture'#13#10,'250 STARTTLS'#13#10],10,1500,True,False,O);
+  CheckEqual(O.ExitCode,Int64(0),O.Output);
+  CheckEqual(O.Output,RawByteString('REPLY 220'#10'REPLY 250'#10'PROBE_OK'#10));
+  CheckEqual(O.Received,RawByteString('EHLO fixture.invalid'#13#10));
+end;
+
+procedure TSmtpWireProcessTests.BadLine;
+var O: TSmtpWireProcessObservation;
+begin
+  Exercise('native-bad-line',['220 bad'#10],[],0,1500,False,False,O);
+  CheckNotEqual(O.ExitCode,Int64(0),O.Output);
+  CheckEqual(O.Output,RawByteString('PARSE_ERROR'#10));
+  CheckEqual(O.Received,'');
+end;
+
+procedure TSmtpWireProcessTests.Oversize;
+var O: TSmtpWireProcessObservation;
+begin
+  Exercise('native-oversize',
+    ['220 '+RawByteString(StringOfChar('x',507))+#13#10],[],0,1500,False,False,O);
+  CheckNotEqual(O.ExitCode,Int64(0),O.Output);
+  CheckEqual(O.Output,RawByteString('PARSE_ERROR'#10));
+  CheckEqual(O.Received,'');
+end;
+
+procedure TSmtpWireProcessTests.EofMidReply;
+var O: TSmtpWireProcessObservation;
+begin
+  Exercise('native-eof',['220 incom'],[],0,1500,False,False,O);
+  CheckNotEqual(O.ExitCode,Int64(0),O.Output);
+  // L'uguaglianza esatta include il NotIn('REPLY 220') di wire_test.py.
+  CheckEqual(O.Output,RawByteString('IO 2'#10));
+  CheckEqual(O.Received,'');
+end;
+
+procedure TSmtpWireProcessTests.SlowDripGlobalBudget;
+var O: TSmtpWireProcessObservation; Chunks: array of RawByteString; I: Integer;
+begin
+  SetLength(Chunks,12);
+  Chunks[0] := '220 ';
+  for I := 1 to 10 do Chunks[I] := 'x';
+  Chunks[11] := #13#10;
+  Exercise('native-slow-drip',Chunks,[],80,220,False,True,O);
+  CheckNotEqual(O.ExitCode,Int64(0),O.Output);
+  CheckEqual(O.Output,RawByteString('IO 1'#10));
+  Check(O.ElapsedMs<900,'elapsed '+IntToStr(O.ElapsedMs)+' ms');
+  CheckEqual(O.Received,'');
+end;
+
+procedure TSmtpWireProcessTests.Timeout;
+var O: TSmtpWireProcessObservation;
+begin
+  Exercise('native-timeout',['220 incom'],[],400,100,False,False,O);
+  CheckNotEqual(O.ExitCode,Int64(0),O.Output);
+  CheckEqual(O.Output,RawByteString('IO 1'#10));
+  CheckEqual(O.Received,'');
 end;
 
 end.

@@ -267,6 +267,7 @@ procedure TSmtpSuite.Smtp;
 begin
   AddCase(TSmtpTests);
   AddCase(TSmtpWireFixtureTests);
+  AddCase(TSmtpWireProcessTests);
   AddCase(TSmtpClientContractTests);
 end;
 

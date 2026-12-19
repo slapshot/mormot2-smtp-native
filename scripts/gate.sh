@@ -70,7 +70,11 @@ run() (
     echo "Unexpected persistence or service dependency" >&2; exit 1
   fi
   cd "$EVIDENCE"
-  HEAPTRC="log=$EVIDENCE/native-heap.log" "$OUT/smtp-01" 2>&1 | tee native.log
+  # SMTP_EVIDENCE_DIR: il runner TSynTests porta il cwd sulla directory
+  # dell'eseguibile, quindi gli artefatti per-processo dei test nativi isolati
+  # richiedono il percorso esplicito della directory di evidenza.
+  SMTP_EVIDENCE_DIR="$EVIDENCE" HEAPTRC="log=$EVIDENCE/native-heap.log" \
+    "$OUT/smtp-01" 2>&1 | tee native.log
   # Secret scan (M4-1, design §D.4): nessun materiale di credenziale nei log nativi
   if grep -Fq -e 'fixture-user' -e 'fixture-password' \
       -e 'Zml4dHVyZS1wYXNzd29yZA==' -e 'AGZpeHR1cmUtdXNlcgBmaXh0dXJlLXBhc3N3b3Jk' native.log; then

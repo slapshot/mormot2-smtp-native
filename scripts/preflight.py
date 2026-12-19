@@ -25,6 +25,14 @@ NATIVE_CASES = (
         ("Slow drip global budget", 5),
         ("Timeout", 4),
     )),
+    ("Smtp wire process tests", (
+        ("Fragmented greeting and multiline", 10),
+        ("Bad line", 10),
+        ("Oversize", 10),
+        ("Eof mid reply", 10),
+        ("Slow drip global budget", 11),
+        ("Timeout", 10),
+    )),
     ("Smtp client contract tests", (
         ("Send accepted matrix", 155),
         ("Send outcome matrix", 175),
