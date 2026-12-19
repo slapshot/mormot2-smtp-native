@@ -127,7 +127,7 @@ All raw logs/archives remain under ignored `build/evidence/`; only synthetic fix
 3. Add native evidence for dot-stuffing, AUTH PLAIN/LOGIN challenge paths, long SASL response, and diagnostics redaction; preserve Python wire checks for cross-implementation parity. **Delivered at the §5 baseline by N-04 for the scripted-double level; wire-level redaction over a real handshake stays with item 2.**
 4. Migrate P-03 load/concurrency/lifecycle verification to a native independent threaded TLS oracle, including HeapTrc per process, FD/thread balance, Message-ID uniqueness and TSynLog secret scan; keep Python load as independent comparator. **Open.**
 5. Run runner negative qualification (missing method, filtered case, failed assertion, unexpected exception), complete mutation campaign and independent review before considering any Python suite retirement. No Python test is removed in this increment. **Partially delivered by §5.5 for the N-05 harness (CTRL + MU-1/MU-2/MU-3); the native preflight runner qualification and the full campaign remain open.**
-6. Replace the Python source/completeness preflight with a native Object Pascal verifier and provide a zero-Python native gate. **Open at the end of §5; see §5.7.**
+6. Replace the Python source/completeness preflight with a native Object Pascal verifier and provide a zero-Python native gate. **Delivered by §6 for the native gate; `scripts/preflight.py` is retained because the comparative gate still runs the Python oracles.**
 
 ## 5. Second increment (SMTP-NATIVE-TEST-02) — isolated-process wire parity
 
@@ -217,6 +217,81 @@ Residual scope, explicitly **NOT_RUN / NOT_QUALIFIED** at the end of this increm
 1. Native TLS/MIME oracle for the P-02 matrix (certificate fixtures, wrong CA, hostname mismatch, CN-only, expired, SNI, real handshake) — open; P-02 remains the only oracle.
 2. Native load/concurrency/lifecycle replacement of P-03 (threaded TLS oracle, FD/thread balance under load, Message-ID uniqueness, TSynLog secret scan) — open; P-03 remains the only oracle.
 3. Native consumer fixture replacement of E-01 — open.
-4. Native zero-Python preflight and gate — open; `scripts/preflight.py` is still the source and completeness checker in `scripts/gate.sh`, and the gate still invokes Python for P-01/P-02/P-03.
+4. Native zero-Python preflight and gate — delivered by §6; `scripts/preflight.py` is still the source and completeness checker in the comparative `scripts/gate.sh`, which also invokes Python for P-01/P-02/P-03.
 5. Full-profile gate, parallel isolated execution measurement, runner negative qualification for the completeness checker, and the complete mutation campaign — open.
 6. Independent review of N-04 and N-05 and any Python retirement decision — pending; no Python oracle was removed.
+
+## 6. Second increment, part B (SMTP-NATIVE-TEST-02) — native preflight and zero-Python gate
+
+Scope executed: replace the Python source/completeness preflight with a native Object Pascal verifier and provide a gate that invokes no Python. No production source, public API or pin change; no Python oracle removed; `scripts/gate.sh` keeps running `scripts/preflight.py` and the three Python oracles as the comparative gate.
+
+### 6.1 Implemented files
+
+| File | Change |
+|---|---|
+| `scripts/smtp-preflight.lpr` | New native program: `TSmtpPreflightChecks` (stateless verifier, raises `ESmtpPreflight` on the first defect like `preflight.py` raises `SystemExit`) and `TSmtpPreflightSelfTests` (5 published methods, 24 assertions, positive and negative controls on synthetic trees and synthetic logs). Modes `--source`, `--native-log FILE`, `--self-test`, optional `--root DIR`. |
+| `scripts/gate-native.sh` | New zero-Python gate: pin and toolchain verification, static self-audit for Python invocations, two builds, preflight self-test with its own HeapTrc gate, source preflight, native suite, secret scan, suite/per-child/preflight HeapTrc gates, native completeness check, evidence archive with sha256, console colour per the repository standard. |
+| `docs/test-migration.md`, `docs/testing.md`, `README.md`, `CHANGELOG.md` | Factual instructions and this record. |
+
+### 6.2 Check parity with `scripts/preflight.py`
+
+| `preflight.py` check | Native equivalent | Status |
+|---|---|---|
+| `src/*.pas` inventory equals the eight expected units | `CheckUnitInventory`, sorted set comparison | Equivalent |
+| Forbidden `/home/` or `native.smtp.` in `src/*.pas`, `labs/**/*.pas`, `labs/**/*.py` | `CheckForbiddenLiterals`, case-insensitive literal scan | Equivalent |
+| Forbidden `mormot.{db,orm,rest,soa}.` dependency in `src` | `CheckSourceUnitRules`, four literal prefixes | Equivalent |
+| `unit <stem>;` matches the file name | `CheckSourceUnitRules`, normalized first `unit` line | Equivalent |
+| `uses` whitelist (`sysutils`, `classes`, `mormot.core.*`, `mormot.net.*`, `mormot.lib.*`, `mormot.ext.smtp.*`) | `CheckSourceUnitRules` with an explicit word-boundary `uses` scanner | Equivalent |
+| `bash -n scripts/gate.sh` | `CheckShellSyntax` through `TExternalProcess`, extended to `scripts/gate-native.sh` | Equivalent, wider |
+| Local markdown links resolve inside the repository | `CheckMarkdownLinks` with an explicit bracket/parenthesis scanner, fragment and scheme skipping | Equivalent, with one declared difference: percent-encoded targets are not decoded and now fail loudly instead of being resolved through `urllib.parse.unquote` |
+| `compile()` of every `labs/**/*.py` | Not portable natively | **Not ported.** Compensated twice: the retained oracles are still *executed* by the comparative gate, which is a stronger check than compiling them, and `CheckRetainedOracles` verifies natively that the four Python oracles exist and are non-empty, so an early deletion is detected without an interpreter |
+| `--native-log` exact per-method labels, counts, subtotals, aggregate and success marker, no extra records | `VerifyNativeLog` with the same record extraction (ANSI stripping, `- ` and `Total failed:` truncation at the first double space, whitespace normalization of the aggregate line) and the same 1170-assertion table | Equivalent |
+
+### 6.3 Infrastructure qualification (`--self-test`)
+
+`Smtp preflight self tests`: 5 methods, 24 assertions, all HeapTrc clean.
+
+| Method | Assertions | Control |
+|---|---:|---|
+| `ValidNativeLogPasses` | 4 | Positive: a synthetic log with the real shape (noise lines, per-record timings, ANSI wrapping) is accepted, and the aggregate expectation is 1170 |
+| `NativeLogDefectsDetected` | 9 | Negative: wrong assertion count, missing method, failure marker, failed method line, extra record, wrong case subtotal, empty log — each rejected; the valid log is still accepted afterwards |
+| `ValidSourceTreePasses` | 3 | Positive: a synthetic tree (eight product units, lab unit, four retained oracles, two shell scripts, linked docs) is verified, after asserting the stimulus files really exist |
+| `SourceDefectsDetected` | 7 | Negative: forbidden literal, bad inventory, unit/file mismatch, unexpected `uses`, forbidden framework dependency, broken link, removed oracle — each rejected **for the expected reason**, matched against the exception message |
+| `ShellSyntaxDefectDetected` | 1 | Negative: `bash -n` rejects an injected shell syntax error |
+
+Two defects of the self-test itself were found and fixed while building it, and both are recorded because they are exactly the failure mode the KB warns about:
+
+- A malformed synthetic root made every negative control raise for the *wrong* reason (missing repository root), so all seven passed trivially. `ExpectFailure` now compares the exception message against the expected reason fragment, and `ValidSourceTreePasses` asserts the synthetic files exist before accepting the tree.
+- `TSynTests.RunAsConsole` parses the program's own command line; with the unknown `--self-test` option it printed its usage and returned exit 0 **without running any test**, which the first version reported as `PREFLIGHT SELF-TEST PASS`. The self-test now instantiates `TSmtpPreflightSuite` directly, calls `Run`, and requires `Run = true`, `AssertionsFailed = 0` and `Assertions > 0`, so an empty or filtered suite cannot pass.
+
+### 6.4 Zero-Python evidence
+
+- **Static self-audit inside the gate:** the executable body of `scripts/gate-native.sh` (comment lines excluded) is scanned for a `python`/`pythonN` token; the run prints `===== ZERO PYTHON SELF-AUDIT PASS =====`. The token in the audit rule is built by concatenation so the rule does not match itself.
+- **Measured runtime proof:** the gate was executed with a `PATH` whose first entries are stub executables named `python`, `python2`, `python3`, `python3.13`, `python3.14` and `python3.15`, each appending to `/tmp/nopython-marker` and exiting 1. `command -v python3` resolved to the stub during the run; the gate finished with exit 0 and the marker file was never created, so no Python process was spawned.
+- The comparative gate `scripts/gate.sh` still invokes Python by design (three oracles plus `preflight.py`); Python is therefore no longer a dependency of the native gate, not yet of the project's test infrastructure as a whole.
+
+### 6.5 Console output standard
+
+`HB_GATE_COLOR=auto|always|never` and `NO_COLOR` are honoured; `auto` colours only on a TTY. Children are exported `NO_COLOR=1`, so nested renderers are disabled and no ANSI reaches the evidence: colour is applied once, after the final `tee`, by a single `awk` renderer (green PASS, blue totals and metrics, red failures, yellow warnings, cyan headings, gray compilation). `set -Eeuo pipefail` and `${PIPESTATUS[0]}` preserve the real exit status of every phase.
+
+Both directions were executed:
+
+- Successful, `HB_GATE_COLOR=always`, piped: 241 coloured lines on the console, exit 0, and **0 ANSI bytes** in all 26 archived evidence logs.
+- Successful, `HB_GATE_COLOR=never`: 0 ANSI bytes in the console stream, exit 0.
+- Failing, `HB_GATE_COLOR=always`, on a disposable mutated copy (`/tmp/smtp-neg/repo`, `SMTP_REPLY_LINE_MAX` 512 → 1024, own throwaway git repository): exit 1, red `FAILED` lines for `Limits`, both `Oversize` cases and the aggregate, red `! Some tests FAILED`, blue totals, the `===== SMTP NATIVE GATE FAIL (exit=1) =====` banner on the console and in the archived `gate.log`, evidence still archived, and the preflight self-test inside the same run still 24/24 — the infrastructure verdict is independent of the product defect. 0 ANSI bytes in that archive as well.
+- Invalid `HB_GATE_COLOR` value: exit 2 with a usage error before any work.
+
+### 6.6 Executed evidence (19 December 2026)
+
+Same host and toolchain as §5.5. Synthetic loopback fixtures only.
+
+- **Native gate** (`PATH=<python stubs>:$PATH HB_GATE_COLOR=never bash scripts/gate-native.sh`, 18:40:12+01:00 → 18:40:27+01:00): exit 0, wall 14.941 s. Builds: preflight `294531 lines compiled, 6.1 sec`, suite `314470 lines compiled, 6.7 sec`, 50 warnings each, none in `src/`, `labs/` or `scripts/`. `PREFLIGHT SELF-TEST PASS` (24 assertions, 0 failed); `SOURCE PREFLIGHT PASS`; suite `0 / 1,170`; `NATIVE COMPLETENESS PASS`; ten HeapTrc reports at `0 unfreed memory blocks : 0` (suite, three preflight phases, six isolated children); summary `SMTP_NATIVE_RESULT python_used=0 assertions=1170 failed=0 child_heap_reports=6`; Python stub marker absent. Preserved evidence: `build/evidence/test-02/inc2-native-gate.log` (sha256 `5bcc35601d37eeabd3e687ae0944500db913870fffa5f5a71d5d407b5dd49cd3`, 0 ANSI) and `build/evidence/test-02/inc2-native.tar.xz` (sha256 `de4f7ee130718d5e9061d9358886eb5d8dfd85bfcd518c4c72cbb6de9e6eadb0`, sidecar `.sha256`).
+- **Comparative gate after the change** (`SMTP_PROFILE=smoke bash scripts/gate.sh`, 18:39:51+01:00): exit 0, `SOURCE PREFLIGHT PASS` from `preflight.py`, `0 / 1,170`, `NATIVE COMPLETENESS PASS`, HeapTrc 0, P-01 `Ran 6 tests in 0.782s OK`, P-02 `Ran 3 tests in 1.948s OK`, `LOAD PASS`, `===== SMTP-01AB smoke PASS =====`; log `build/evidence/test-02/inc2-comparative-smoke-gate.log`, archive sha256 `d25d0fd9469cc51c6b8654a7b62182377edd4a88147c6f139759ca93cdbbdac1`. The two gates therefore agree on the same tree.
+- Full profile of either gate: **NOT_RUN** in this increment.
+
+### 6.7 Findings and residual scope
+
+- **F-5 (framework behavior at pin).** `TSynTests.RunAsConsole` is a class procedure that parses the host program's command line and, on an unknown option, prints the usage and leaves the process exit code at 0 without executing any test. Any tool that embeds a `TSynTestsLogged` suite behind its own CLI must either keep the suite mode argument-free or instantiate the suite and inspect `Run`, `Assertions` and `AssertionsFailed`.
+- **F-6 (toolchain).** An FPC program built with `-gh` and run without `HEAPTRC=log=` dumps its report on stderr at process exit; the tail of that dump interleaved with the next gate line and truncated it (`True SMTP_NATIVE_RESULT …`). Every preflight phase now runs with its own `HEAPTRC=log=` file, which removes the interleaving and turns each phase into a leak gate.
+- **F-7 (harness).** The first self-test draft produced seven false-positive negative controls; see §6.3. Recorded because a negative control that passes without the intended stimulus is worse than no control.
+- Residual, explicitly **NOT_RUN / NOT_QUALIFIED**: retirement of `scripts/preflight.py` and of P-01/P-02/P-03 (requires the independent parity review); native TLS/MIME oracle for the P-02 matrix; native load/concurrency replacement of P-03; native consumer fixture for E-01; full-profile native gate; measured parallel isolated execution; percent-encoded markdown link targets in the native checker; scanning `scripts/` for forbidden literals (parity with `preflight.py`, which does not scan it either).
